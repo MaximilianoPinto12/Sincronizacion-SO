@@ -9,7 +9,7 @@
 
 class MonitorRW : public ControlRW {
 public:
-    explicit MonitorRW(Politica p);
+    explicit MonitorRW(Politica p, bool traza_activa = true);  // false <=> "notraza"
 
     void entrar_lectura() override;
     void salir_lectura() override;
@@ -26,6 +26,7 @@ private:
     };
 
     Politica politica;
+    bool traza_activa;
     std::mutex m;    // mutex del monitor
     std::condition_variable cv_lectores;
     std::condition_variable cv_escritores;
@@ -47,6 +48,7 @@ private:
     void marcar_admitida_fifo(long turno_propio);
     void retirar_fifo_al_salir(Tipo tipo);
     void notificar_segun_politica();
+    void anotar(const AnotacionTraza& a) { if (traza_activa) traza.push_back(a); }
 };
 
 #endif // MONITOR_RW_HPP
