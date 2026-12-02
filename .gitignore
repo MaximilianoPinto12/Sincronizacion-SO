@@ -1,0 +1,4 @@
+rw
+rw_tsan
+resultados/*/logs/
+.vscode/
