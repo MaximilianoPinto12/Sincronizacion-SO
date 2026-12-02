@@ -2,7 +2,7 @@
 
 thread_local int id_hebra = -1;
 
-MonitorRW::MonitorRW(Politica p) : politica(p) {}
+MonitorRW::MonitorRW(Politica p, bool t) : politica(p), traza_activa(t) {}
 
 bool MonitorRW::puede_entrar_lectura(long turno_propio) const {
     if (escritora_activa) {
@@ -17,14 +17,13 @@ bool MonitorRW::puede_entrar_lectura(long turno_propio) const {
             return escritoras_esperando == 0;
 
         case Politica::Fifo: {
-            //puede entrar si no hay ninguna escritora con turno menor aún en la cola
+            //debe ser la primera solicitud aún no admitida de la cola: así las lectoras
+            //consecutivas entran juntas, pero respetando el orden de sus turnos
             for (const auto& sol : cola_fifo) {
-                if (sol.turno == turno_propio) {
-                    return true;
+                if (sol.admitida) {
+                    continue;
                 }
-                if (sol.tipo == Tipo::Escritora) {
-                    return false;
-                }
+                return sol.turno == turno_propio;
             }
             return false;
         }
@@ -115,7 +114,7 @@ void MonitorRW::entrar_lectura() {
     }
 
     //registrar, pide al adquirir el mutex, antes de esperar
-    traza.push_back({id_hebra, Tipo::Lectora, Accion::Pide, turno_propio});
+    anotar({id_hebra, Tipo::Lectora, Accion::Pide, turno_propio});
 
     ++lectores_esperando;
     cv_lectores.wait(lk, [&]() {
@@ -125,9 +124,12 @@ void MonitorRW::entrar_lectura() {
 
     ++lectores_activos;
     marcar_admitida_fifo(turno_propio);
+    if (politica == Politica::Fifo) {
+        cv_lectores.notify_all();   //la siguiente lectora consecutiva ya puede ser la primera no admitida
+    }
 
     //registrar, entra justo antes de retornar
-    traza.push_back({id_hebra, Tipo::Lectora, Accion::Entra, turno_propio});
+    anotar({id_hebra, Tipo::Lectora, Accion::Entra, turno_propio});
 }
 
 void MonitorRW::salir_lectura() {
@@ -137,7 +139,7 @@ void MonitorRW::salir_lectura() {
     retirar_fifo_al_salir(Tipo::Lectora);
 
     //registrar, sale (turno -1 fuera de la admisión)
-    traza.push_back({id_hebra, Tipo::Lectora, Accion::Sale, -1});
+    anotar({id_hebra, Tipo::Lectora, Accion::Sale, -1});
 
     notificar_segun_politica();
 }
@@ -152,7 +154,7 @@ void MonitorRW::entrar_escritura() {
     }
 
     //registrar, pide al adquirir el mutex, antes de esperar
-    traza.push_back({id_hebra, Tipo::Escritora, Accion::Pide, turno_propio});
+    anotar({id_hebra, Tipo::Escritora, Accion::Pide, turno_propio});
 
     ++escritoras_esperando;
     cv_escritores.wait(lk, [&]() {
@@ -164,7 +166,7 @@ void MonitorRW::entrar_escritura() {
     marcar_admitida_fifo(turno_propio);
 
     //registrar, entra justo antes de retornar
-    traza.push_back({id_hebra, Tipo::Escritora, Accion::Entra, turno_propio});
+    anotar({id_hebra, Tipo::Escritora, Accion::Entra, turno_propio});
 }
 
 void MonitorRW::salir_escritura() {
@@ -174,7 +176,7 @@ void MonitorRW::salir_escritura() {
     retirar_fifo_al_salir(Tipo::Escritora);
 
     //registrar, sale (turno -1 fuera de la admisión)
-    traza.push_back({id_hebra, Tipo::Escritora, Accion::Sale, -1});
+    anotar({id_hebra, Tipo::Escritora, Accion::Sale, -1});
 
     notificar_segun_politica();
 }
