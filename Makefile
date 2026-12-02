@@ -12,6 +12,6 @@ tsan: $(wildcard src/*.cpp src/*.hpp)
 	$(CXX) -std=c++17 -O1 -g -Wall -Wextra -pthread -fsanitize=thread $(SRCS) -o rw_tsan
 
 clean:
-	rm -f rw rw_tsan rw_stub
+	rm -f rw rw_tsan
 
-.PHONY: all tsan stub clean
+.PHONY: all tsan clean
