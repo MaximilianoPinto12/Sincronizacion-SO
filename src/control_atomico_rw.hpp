@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstdint>
 
+// Contadores de intentos fallidos al pedir acceso
 struct FallosAdmision
 {
     long ocupado = 0;
@@ -12,6 +13,7 @@ struct FallosAdmision
     long cas_fallido = 0;
 };
 
+// Cada hebra tiene su propia copia de contadores
 extern thread_local FallosAdmision fallos_hebra;
 
 class ControlAtomicoRW : public ControlRW
